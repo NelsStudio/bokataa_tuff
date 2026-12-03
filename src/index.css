@@ -10,6 +10,17 @@
   body {
     @apply bg-canvas text-body font-sans;
     margin: 0;
+    font-feature-settings: 'cv05' 1, 'cv11' 1;
+  }
+  /* Fraunces is a variable optical-size serif: let the browser pick the cut. */
+  .font-display {
+    font-optical-sizing: auto;
+    font-variant-ligatures: common-ligatures;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
   ::selection {
     background: #d9e6dc;
@@ -32,26 +43,28 @@
 }
 
 @layer components {
+  /* A single editorial measure: content is centred and stops growing on
+     ultrawide screens, with the gutters widening rather than the text line. */
   .container-page {
-    @apply w-full px-4 sm:px-6 lg:px-8;
+    @apply mx-auto w-full max-w-[1420px] px-4 sm:px-6 lg:px-10 xl:px-14;
   }
   .card {
-    @apply rounded-lg border border-line bg-white;
+    @apply rounded-xl border border-line bg-white;
   }
   .card-hover {
     @apply transition duration-200 hover:-translate-y-0.5 hover:border-forest/25 hover:shadow-card;
   }
   .btn {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-md px-3.5 py-2 text-[13px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[13px] font-semibold tracking-[-0.005em] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-forest text-white hover:bg-forestDark;
+    @apply btn bg-forest text-white shadow-[0_1px_0_rgba(255,255,255,0.12)_inset] hover:bg-forestDark;
   }
   .btn-jade {
     @apply btn bg-botanical text-white hover:bg-forest;
   }
   .btn-outline {
-    @apply btn border border-line bg-white text-ink hover:border-forest hover:text-forest;
+    @apply btn border border-slate-300 bg-white text-ink hover:border-forest hover:text-forest;
   }
   .btn-ghost {
     @apply btn text-body hover:bg-mint hover:text-forest;
@@ -63,10 +76,10 @@
     @apply px-3 py-1.5 text-xs;
   }
   .input {
-    @apply w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm text-ink placeholder:text-slate-400 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15;
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-slate-400 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20;
   }
   .label {
-    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-body;
+    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.09em] text-body;
   }
   .pill {
     @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-body transition;
@@ -94,7 +107,10 @@
     @apply inline-flex items-center gap-1 rounded bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-inset ring-rose-200;
   }
   .section-title {
-    @apply font-display text-[21px] font-extrabold tracking-tight text-ink sm:text-[23px];
+    @apply font-display text-[24px] font-semibold tracking-[-0.02em] text-ink sm:text-[28px];
+  }
+  .eyebrow {
+    @apply text-[10px] font-bold uppercase tracking-[0.22em] text-botanical;
   }
   .divider {
     @apply h-px w-full bg-line;

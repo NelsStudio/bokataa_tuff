@@ -66,7 +66,7 @@ export function Orders() {
       <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'My orders' }]} />
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">Your orders</h1>
+          <h1 className="font-display text-[30px] font-semibold leading-tight tracking-[-0.02em] text-ink">Your orders</h1>
           <p className="text-xs text-body">
             {orders.length} orders stored in this browser · multi-vendor splits, invoices and live tracking
           </p>

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+# Private surfaces: staff claim/sign-in, the Control Tower and the vendor workspace.
+Disallow: /admin
+Disallow: /staff-access
+Disallow: /vendor

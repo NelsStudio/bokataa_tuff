@@ -5,6 +5,8 @@ import { useStore } from '../../store/store';
 import {
   ADMIN_EMAIL,
   ADMIN_LOGIN_PATH,
+  CLAIM_ALLOWED,
+  CLAIM_KEY_REQUIRED,
   isAdminEmail,
   passwordProblems,
 } from '../../lib/admin';
@@ -38,6 +40,7 @@ export function StaffAccess() {
 
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [claimKey, setClaimKey] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -79,7 +82,7 @@ export function StaffAccess() {
           await signInWithPassword(ADMIN_EMAIL, password);
         }
       }
-      finish(claimAdminPassword(password));
+      finish(claimAdminPassword(password, claimKey));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Supabase Auth rejected this claim.');
     } finally {
@@ -103,11 +106,19 @@ export function StaffAccess() {
   return (
     <AuthShell
       eyebrow="Restricted · Super Admin only"
-      title={claimed ? 'Control Tower sign-in.' : 'Claim the admin account.'}
+      title={
+        claimed
+          ? 'Control Tower sign-in.'
+          : CLAIM_ALLOWED
+            ? 'Claim the admin account.'
+            : 'Staff access is locked.'
+      }
       subtitle={
         claimed
           ? 'One governance identity, one password. Shoppers and vendors use the normal sign-in page.'
-          : 'Set the password for the single Super Admin account. It is stored as a salted hash — never as plaintext.'
+          : CLAIM_ALLOWED
+            ? 'Set the password for the single Super Admin account. It is stored as a salted hash — never as plaintext.'
+            : 'This deployment does not accept a first claim. Enable a claim key or Supabase Auth before setting the Super Admin password.'
       }
       compact
       footer={
@@ -174,11 +185,35 @@ export function StaffAccess() {
             </button>
           </div>
         </div>
+      ) : !claimed && !CLAIM_ALLOWED ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5">
+          <div className="flex items-center gap-2 text-[11.5px] font-bold text-amber-900">
+            <Icon name="lock" className="h-4 w-4" /> Claiming is disabled on this deployment
+          </div>
+          <p className="mt-1 text-[10.5px] leading-relaxed text-amber-900/80">
+            A public origin never accepts an anonymous first claim. Rebuild with{' '}
+            <span className="font-mono font-semibold">VITE_ADMIN_CLAIM_KEY</span> set, or connect Supabase Auth, then open
+            this page again to set the Super Admin password.
+          </p>
+        </div>
       ) : !claimed ? (
         <form className="space-y-3" onSubmit={submitClaim}>
           <Field label="Account email">
             <input type="email" value={ADMIN_EMAIL} readOnly disabled className="input bg-canvas text-slate-500" />
           </Field>
+          {CLAIM_KEY_REQUIRED && (
+            <Field label="Deployment claim key">
+              <input
+                type="password"
+                required
+                autoComplete="off"
+                value={claimKey}
+                onChange={(e) => setClaimKey(e.target.value)}
+                placeholder="Key configured for this deployment"
+                className="input font-mono"
+              />
+            </Field>
+          )}
           <Field label="New password">
             <input
               type="password"
@@ -216,7 +251,11 @@ export function StaffAccess() {
           </div>
 
           <AuthError message={error} />
-          <button type="submit" className="btn-primary h-11 w-full" disabled={busy || problems.length > 0 || password !== confirm}>
+          <button
+            type="submit"
+            className="btn-primary h-11 w-full"
+            disabled={busy || problems.length > 0 || password !== confirm || (CLAIM_KEY_REQUIRED && claimKey.trim().length < 6)}
+          >
             {busy ? 'Claiming account…' : 'Set password & claim account'}
           </button>
         </form>

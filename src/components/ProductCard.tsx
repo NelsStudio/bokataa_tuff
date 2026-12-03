@@ -115,6 +115,23 @@ export function ProductCard({ product }: { product: Product; compact?: boolean }
           )}
         </div>
 
+        {/* Secondary metadata lives behind hover: batch, unit and passport detail
+            belong on the product page, not in the default grid. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden translate-y-2 bg-gradient-to-t from-forestDark/95 via-forestDark/85 to-transparent px-3 pb-2.5 pt-8 text-white opacity-0 transition duration-300 ease-out group-hover:translate-y-0 group-hover:opacity-100 md:block">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] font-medium text-emerald-50/90">
+            <span className="inline-flex items-center gap-1">
+              <Icon name="layers" className="h-2.5 w-2.5" /> Batch {product.batch}
+            </span>
+            <span className="text-white/30">·</span>
+            <span className="inline-flex items-center gap-1">
+              <Icon name="shield" className="h-2.5 w-2.5" /> Origin passport
+            </span>
+          </div>
+          <div className="mt-0.5 truncate text-[9.5px] text-emerald-100/70">
+            {product.unit} · {vendor?.city ?? product.city}
+          </div>
+        </div>
+
         <div className="pointer-events-none absolute inset-x-0 top-1/2 z-10 hidden -translate-y-1/2 justify-center md:flex">
           <button
             data-card-action
@@ -127,36 +144,42 @@ export function ProductCard({ product }: { product: Product; compact?: boolean }
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col px-3 pb-3 pt-2.5">
+      <div className="flex flex-1 flex-col px-3.5 pb-3.5 pt-3">
         <Link
           to={`/product/${product.id}`}
-          className="line-clamp-2 min-h-[35px] text-[12.5px] font-semibold leading-[1.4] text-ink hover:text-forest"
+          className="line-clamp-2 min-h-[36px] text-[13px] font-medium leading-[1.38] tracking-[-0.005em] text-ink hover:text-forest"
         >
           {product.title}
         </Link>
 
-        <div className="mt-1 flex items-center gap-1.5">
-          <span className="rating-chip">
-            {product.rating.toFixed(1)}
+        <div className="mt-1.5 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-amber-700">
             <svg viewBox="0 0 24 24" className="h-2.5 w-2.5 fill-current" aria-hidden>
               <path d="m12 3 2.7 5.9 6.3.7-4.7 4.3 1.3 6.4-5.6-3.2-5.6 3.2 1.3-6.4L3 9.6l6.3-.7L12 3Z" />
             </svg>
+            {product.rating.toFixed(1)}
+            <span className="font-normal text-slate-500">({product.reviewsCount})</span>
           </span>
-          <span className="text-[9.5px] text-slate-400">({product.reviewsCount})</span>
+          {product.stock > 0 && product.stock <= 20 && (
+            <span className="shrink-0 text-[9.5px] font-semibold text-amber-700">Only {product.stock} left</span>
+          )}
         </div>
 
-        <div className="mt-auto pt-2">
+        <div className="mt-auto pt-2.5">
           <div className="flex flex-wrap items-baseline gap-x-1.5">
-            <span className="font-display text-[16px] font-extrabold leading-none tracking-tight text-forest">
+            <span className="font-display text-[17px] font-semibold leading-none tracking-[-0.02em] text-forest">
               {formatMoney(product.price, currency)}
             </span>
             {discount > 0 && (
               <span className="text-[10.5px] text-slate-400 line-through">{formatMoney(product.compareAt!, currency)}</span>
             )}
           </div>
-          <div className="mt-0.5 truncate text-[9.5px] text-slate-500">
-            {product.unit} · <span className="font-medium text-body">{vendor?.brand ?? 'Verified vendor'}</span>
-          </div>
+          <Link
+            to={`/store/${product.vendorId}`}
+            className="mt-1 block truncate text-[10px] text-slate-500 transition hover:text-forest hover:underline"
+          >
+            by {vendor?.brand ?? 'verified maker'}
+          </Link>
 
           <div key={qty > 0 ? 'stepper' : 'add'} className="mt-2 animate-pop-in">
             {soldOut ? (
@@ -226,7 +249,7 @@ export function VendorMiniCard({ vendorId }: { vendorId: string }) {
   const count = products.filter((p) => p.vendorId === vendorId && p.published).length;
   return (
     <Link
-      to={`/shop?vendor=${vendor.id}`}
+      to={`/store/${vendor.id}`}
       className="flex items-center gap-3 rounded-lg border border-line bg-white p-3 transition hover:border-forest/30 hover:bg-mint/40"
     >
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-mint text-forest ring-1 ring-line">

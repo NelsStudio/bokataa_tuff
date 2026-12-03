@@ -51,13 +51,24 @@ export default {
         hudAmber: '#FBBF24',
       },
       fontFamily: {
+        // Body: a crisp neutral grotesque. Headings: an editorial serif with
+        // optical sizing so long product names still read cleanly at small sizes.
         sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
-        display: ['"Plus Jakarta Sans"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['Fraunces', 'Iowan Old Style', 'Georgia', 'Cambria', 'Times New Roman', 'serif'],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
       },
+      fontSize: {
+        // A slightly wider editorial scale — display sizes breathe on desktop.
+        'display-sm': ['28px', { lineHeight: '1.15', letterSpacing: '-0.015em' }],
+        'display-md': ['36px', { lineHeight: '1.1', letterSpacing: '-0.02em' }],
+        'display-lg': ['48px', { lineHeight: '1.05', letterSpacing: '-0.025em' }],
+        'display-xl': ['60px', { lineHeight: '1.02', letterSpacing: '-0.03em' }],
+      },
       boxShadow: {
-        card: '0 1px 2px rgba(15,23,42,0.04), 0 6px 18px -14px rgba(18,49,32,0.28)',
-        lift: '0 18px 45px -28px rgba(18,49,32,0.55)',
+        // Softer, wider shadows read as editorial rather than UI-kit default.
+        card: '0 1px 1px rgba(13,31,22,0.035), 0 12px 30px -24px rgba(13,31,22,0.35)',
+        lift: '0 26px 60px -40px rgba(13,31,22,0.55)',
+        inset: 'inset 0 1px 0 rgba(255,255,255,0.6)',
         tower: 'inset 0 1px 0 rgba(255,255,255,0.04), 0 18px 40px -24px rgba(0,0,0,0.6)',
       },
       keyframes: {
@@ -173,6 +184,14 @@ export default {
           '0%': { boxShadow: '0 0 0 0 rgba(16,185,129,0.55)' },
           '100%': { boxShadow: '0 0 0 10px rgba(16,185,129,0)' },
         },
+        'route-flow': {
+          '0%': { strokeDashoffset: '0' },
+          '100%': { strokeDashoffset: '-24' },
+        },
+        'map-ping': {
+          '0%, 100%': { transform: 'scale(1)', opacity: '1' },
+          '50%': { transform: 'scale(1.35)', opacity: '.6' },
+        },
       },
       animation: {
         'fade-up': 'fade-up .35s ease-out both',
@@ -201,6 +220,8 @@ export default {
         telemetry: 'telemetry .9s cubic-bezier(.16,1,.3,1) both',
         marquee: 'marquee 28s linear infinite',
         pulseRing: 'pulseRing 1.8s ease-out infinite',
+        'route-flow': 'route-flow 1.1s linear infinite',
+        'map-ping': 'map-ping 2.4s ease-in-out infinite',
       },
     },
   },

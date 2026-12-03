@@ -64,7 +64,7 @@ export function Region() {
               <div className="inline-flex items-center gap-1.5 rounded-full bg-mint px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-forest">
                 <Icon name="mapPin" className="h-3 w-3" /> Sourcing region · Pakistan
               </div>
-              <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{meta.label}</h1>
+              <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{meta.label}</h1>
               <p className="mt-1.5 font-display text-[15px] font-semibold text-forest">{meta.tagline}</p>
               <p className="mt-2.5 max-w-xl text-[12.5px] leading-relaxed text-body">{meta.heritage}</p>
 

@@ -180,7 +180,7 @@ export function ProductPage() {
           <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[11px]">
             <Stars rating={product.rating} count={product.reviewsCount} />
             <span className="text-slate-300">|</span>
-            <Link to={`/shop?vendor=${product.vendorId}`} className="inline-flex items-center gap-1 font-semibold text-forest hover:underline">
+            <Link to={`/store/${product.vendorId}`} className="inline-flex items-center gap-1 font-semibold text-forest hover:underline">
               <Icon name="shield" className="h-3.5 w-3.5" /> {vendor?.brand}
             </Link>
             <span className="text-slate-400">· sold &amp; dispatched by the origin vendor</span>
@@ -515,7 +515,7 @@ export function ProductPage() {
                   <div>NTN {vendor?.ntn} · IBAN ending {vendor?.iban.slice(-4)}</div>
                   <div>Origin sealed with a printed batch card inside the parcel.</div>
                 </div>
-                <Link to={`/shop?vendor=${product.vendorId}`} className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-forest hover:underline">
+                <Link to={`/store/${product.vendorId}`} className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-forest hover:underline">
                   Visit vendor storefront <Icon name="arrowRight" className="h-3 w-3" />
                 </Link>
               </div>

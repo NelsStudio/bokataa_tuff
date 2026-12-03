@@ -140,7 +140,7 @@ export function Shop() {
 
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{title}</h1>
+          <h1 className="font-display text-[30px] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[34px]">{title}</h1>
           <p className="mt-1 text-sm text-body">
             {results.length} origin {results.length === 1 ? 'listing' : 'listings'} · traceable batch, verified vendor, shipped from the source hub
           </p>

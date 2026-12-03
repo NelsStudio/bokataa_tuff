@@ -8,6 +8,7 @@ import { ProductArt } from '../components/ProductArt';
 import { ProductImage } from '../components/ProductImage';
 import { InvoiceModal } from '../components/InvoiceModal';
 import { Breadcrumbs, EmptyState } from '../components/ui';
+import { RouteMap } from '../components/RouteMap';
 
 const STAGE_ICON: Record<string, 'cart' | 'check' | 'box' | 'truck' | 'mapPin' | 'package'> = {
   PLACED: 'cart',
@@ -53,7 +54,7 @@ export function Track() {
                 <Icon name="truck" className="h-5 w-5" />
               </span>
               <div>
-                <h1 className="font-display text-xl font-extrabold text-ink">Track your origin parcel</h1>
+                <h1 className="font-display text-xl font-semibold text-ink">Track your origin parcel</h1>
                 <p className="text-xs text-body">Enter a Bokataa tracking ID, e.g. BKT-PK-84920.</p>
               </div>
             </div>
@@ -119,7 +120,8 @@ export function Track() {
       <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Orders', to: '/orders' }, { label: order.trackingId }]} />
 
       <div className="mt-3 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
-        <div>
+        <div className="space-y-4">
+          <RouteMap order={order} />
           <div className="rounded-2xl border border-line bg-white overflow-hidden">
             <div className="bg-gradient-to-br from-forest to-emerald-800 px-5 py-4 text-white">
               <div className="flex flex-wrap items-start justify-between gap-3">

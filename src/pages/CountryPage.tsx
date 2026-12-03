@@ -82,15 +82,15 @@ export function CountryPage() {
                 </div>
                 <div className="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4">
                   <div>
-                    <div className="font-display text-xl font-extrabold text-ink">{signups.length}</div>
+                    <div className="font-display text-xl font-semibold text-ink">{signups.length}</div>
                     <div className="text-[10px] text-slate-500">waitlist signups</div>
                   </div>
                   <div>
-                    <div className="font-display text-xl font-extrabold text-ink">{signups.filter((s) => s.type === 'vendor').length}</div>
+                    <div className="font-display text-xl font-semibold text-ink">{signups.filter((s) => s.type === 'vendor').length}</div>
                     <div className="text-[10px] text-slate-500">early vendors</div>
                   </div>
                   <div>
-                    <div className="font-display text-xl font-extrabold text-ink">{country.comingSoonCategories.length || 5}</div>
+                    <div className="font-display text-xl font-semibold text-ink">{country.comingSoonCategories.length || 5}</div>
                     <div className="text-[10px] text-slate-500">launch categories</div>
                   </div>
                 </div>
@@ -211,7 +211,7 @@ export function CountryPage() {
                 <CountryFlag code={country.code} className="h-6 w-9" />
                 <span className="rounded-full bg-mint px-2 py-1 text-[10px] font-extrabold uppercase tracking-wide text-forest">Store LIVE</span>
               </div>
-              <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-ink">{country.heroTitle}</h1>
+              <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink">{country.heroTitle}</h1>
               <p className="mt-1 max-w-2xl text-sm text-body">{country.heroSubtitle}</p>
             </div>
             <div className="flex flex-wrap gap-2">

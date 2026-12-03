@@ -146,13 +146,12 @@ export function Login() {
         </button>
       </form>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+      {/* Staff sign-in deliberately has no public link: the Control Tower is
+          reached by typing its URL, and is noindex'd in robots.txt. */}
+      <div className="mt-4 text-[11px] text-slate-500">
         <a href="mailto:support@bokataa.com?subject=Password%20help" className="hover:text-forest">
           Trouble signing in? Contact support
         </a>
-        <Link to="/staff-access" className="inline-flex items-center gap-1 text-slate-300 transition hover:text-forest">
-          <Icon name="shield" className="h-3 w-3" /> Staff access
-        </Link>
       </div>
     </AuthShell>
   );

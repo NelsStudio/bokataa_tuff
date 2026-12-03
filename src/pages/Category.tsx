@@ -65,7 +65,7 @@ export function Category() {
           <div className="grid gap-0 md:grid-cols-[1.5fr_1fr]">
             <div className="p-5 sm:p-7">
               <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-jade">{meta.eyebrow}</div>
-              <h1 className="mt-1.5 max-w-xl font-display text-2xl font-extrabold leading-tight tracking-tight sm:text-[32px]">
+              <h1 className="mt-1.5 max-w-xl font-display text-2xl font-semibold leading-tight tracking-tight sm:text-[32px]">
                 {meta.headline}
               </h1>
               <p className="mt-2.5 max-w-xl text-[12.5px] leading-relaxed text-emerald-50/85">{meta.blurb}</p>

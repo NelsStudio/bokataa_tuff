@@ -39,7 +39,7 @@ export function CountryTeaser({ country }: { country: Country }) {
                 {signups} on the launch list
               </span>
             </div>
-            <h1 className="mt-2.5 font-display text-2xl font-extrabold leading-tight tracking-tight text-ink sm:text-3xl">
+            <h1 className="mt-2.5 font-display text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">
               {maintenance
                 ? `${country.name} fulfilment is being upgraded`
                 : `The ${country.name} shelves are not open yet`}

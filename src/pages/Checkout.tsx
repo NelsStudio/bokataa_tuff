@@ -27,7 +27,7 @@ const CITY_DISTRICTS: Record<string, string[]> = {
   Hyderabad: ['Hyderabad', 'Jamshoro', 'Tando Allahyar'],
 };
 
-const STEPS = ['Shipping address', 'Delivery tier', 'Payment', 'Review & place'];
+const STEPS = ['Shipping', 'Delivery', 'Payment', 'Review'];
 
 export function Checkout() {
   const navigate = useNavigate();
@@ -41,16 +41,26 @@ export function Checkout() {
   const notify = useStore((s) => s.notify);
 
   const [step, setStep] = useState(0);
+  // Signed-in shoppers get their default saved address/payment pre-filled.
+  const savedAccount = useStore((s) => s.accounts.find((a) => a.id === s.sessionUserId));
+  const defaultAddress = savedAccount?.addresses?.find((a) => a.isDefault) ?? savedAccount?.addresses?.[0];
+  const defaultMethod = savedAccount?.paymentMethods?.find((p) => p.isDefault) ?? savedAccount?.paymentMethods?.[0];
   const [form, setForm] = useState({
-    customerName: 'Ayesha Khan',
-    email: 'ayesha.khan@example.com',
-    phone: '+92 300 4455 120',
-    address: '',
-    city: 'Lahore',
-    district: 'Lahore',
+    customerName: defaultAddress?.name || savedAccount?.name || 'Ayesha Khan',
+    email: savedAccount?.email || 'ayesha.khan@example.com',
+    phone: defaultAddress?.phone || savedAccount?.phone || '+92 300 4455 120',
+    address: defaultAddress?.line1 ?? '',
+    city: defaultAddress?.city ?? 'Lahore',
+    district: defaultAddress?.district ?? 'Lahore',
   });
   const [tier, setTier] = useState<'standard' | 'express'>('standard');
-  const [payment, setPayment] = useState<'cod' | 'card' | 'raast'>('cod');
+  const [payment, setPayment] = useState<'cod' | 'card' | 'raast'>(
+    defaultMethod?.brand === 'Visa' || defaultMethod?.brand === 'Mastercard'
+      ? 'card'
+      : defaultMethod?.brand === 'Raast'
+        ? 'raast'
+        : 'cod',
+  );
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<string | null>(() => useUiStore.getState().cartPromo);
   const [promoError, setPromoError] = useState('');
@@ -132,12 +142,16 @@ export function Checkout() {
       <div className="container-page py-8">
         <div className="mx-auto max-w-2xl">
           <div className="rounded-2xl border border-emerald-200 bg-white p-6 text-center shadow-card">
-            <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-mint text-forest">
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-mint text-forest animate-pop-in">
               <Icon name="check" className="h-7 w-7" />
             </div>
-            <h1 className="mt-3 font-display text-2xl font-extrabold tracking-tight text-ink">Order confirmed. Origin sealed.</h1>
-            <p className="mt-1 text-sm text-body">
-              A confirmation email is in your notification outbox, and the vendor desk has been notified.
+            <div className="mt-3 text-[10px] font-bold uppercase tracking-[0.18em] text-botanical">Order placed</div>
+            <h1 className="mt-1 font-display text-[30px] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[34px]">
+              Origin sealed. We have your parcel.
+            </h1>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-body">
+              Confirmation is on its way to <span className="font-semibold text-ink">{placedOrder.email}</span>, and the vendor
+              desk has been notified.
             </p>
             <div className="mx-auto mt-4 max-w-sm rounded-xl border border-line bg-alabaster p-4 text-left">
               <div className="flex items-center justify-between">
@@ -213,7 +227,7 @@ export function Checkout() {
               <Icon name="globe" className="h-4 w-4" />
               {country.status === 'MAINTENANCE' ? 'Checkout paused' : 'Storefront not live yet'}
             </div>
-            <h1 className="mt-1.5 font-display text-xl font-extrabold tracking-tight text-ink">
+            <h1 className="mt-1.5 font-display text-xl font-semibold tracking-tight text-ink">
               {country.name} is{' '}
               {country.status === 'MAINTENANCE' ? 'in maintenance' : 'still on the launch runway'}
             </h1>
@@ -245,7 +259,7 @@ export function Checkout() {
     <div className="container-page py-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">Secure checkout</h1>
+          <h1 className="font-display text-[30px] font-semibold leading-tight tracking-[-0.02em] text-ink">Secure checkout</h1>
           <p className="text-xs text-body">
             {items} items · {country.flag} {country.name} store · prices in {currency}
           </p>
@@ -257,27 +271,49 @@ export function Checkout() {
 
       <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_360px]">
         <div>
-          {/* Stepper */}
-          <div className="mb-4 flex items-center gap-1 overflow-x-auto scrollbar-none">
-            {STEPS.map((s, i) => (
-              <button
-                key={s}
-                onClick={() => i < step && setStep(i)}
-                className={cn(
-                  'flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10.5px] font-semibold',
-                  i === step
-                    ? 'border-forest bg-forest text-white'
-                    : i < step
-                      ? 'border-emerald-200 bg-mint text-forest'
-                      : 'border-line bg-white text-slate-400',
-                )}
-              >
-                <span className={cn('grid h-4 w-4 place-items-center rounded-full text-[9px]', i === step ? 'bg-white/20' : i < step ? 'bg-white' : 'bg-slate-100')}>
-                  {i < step ? '✓' : i + 1}
-                </span>
-                {s}
-              </button>
-            ))}
+          {/* Stepper: progress rail + four named stages */}
+          <div className="mb-4 rounded-2xl border border-line bg-white p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
+                Step {step + 1} of {STEPS.length}
+              </span>
+              <span className="text-[10.5px] font-semibold text-forest">{STEPS[step]}</span>
+            </div>
+            <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
+              <div
+                className="h-full rounded-full bg-forest transition-[width] duration-500 ease-out"
+                style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
+              />
+            </div>
+            <ol className="mt-3 grid grid-cols-4 gap-1">
+              {STEPS.map((s, i) => (
+                <li key={s}>
+                  <button
+                    onClick={() => i < step && setStep(i)}
+                    disabled={i > step}
+                    aria-current={i === step ? 'step' : undefined}
+                    className={cn(
+                      'flex w-full items-center gap-1.5 text-left text-[10.5px] font-semibold transition',
+                      i === step ? 'text-ink' : i < step ? 'text-forest' : 'text-slate-400',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'grid h-5 w-5 shrink-0 place-items-center rounded-full text-[9.5px] font-bold',
+                        i === step
+                          ? 'bg-forest text-white'
+                          : i < step
+                            ? 'bg-mint text-forest ring-1 ring-forest/20'
+                            : 'bg-canvas text-slate-400 ring-1 ring-line',
+                      )}
+                    >
+                      {i < step ? '✓' : i + 1}
+                    </span>
+                    <span className="truncate">{s}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
           </div>
 
           <div className="rounded-xl border border-line bg-white p-5">
@@ -511,7 +547,7 @@ export function Checkout() {
         </div>
 
         {/* Summary */}
-        <aside className="space-y-3">
+        <aside className="space-y-3 lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-xl border border-line bg-white p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wide text-ink">Order summary</span>

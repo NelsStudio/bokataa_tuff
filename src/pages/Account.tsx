@@ -31,7 +31,7 @@ export function Account() {
           <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-mint text-forest">
             <Icon name="user" className="h-6 w-6" />
           </div>
-          <h1 className="font-display text-xl font-extrabold text-ink">Sign in to see your account</h1>
+          <h1 className="font-display text-xl font-semibold text-ink">Sign in to see your account</h1>
           <p className="mt-1 text-sm text-body">Orders, wishlists and delivery preferences live behind your Bokataa login.</p>
           <div className="mt-4 flex justify-center gap-2">
             <Link to="/login?next=%2Faccount" className="btn-primary">
@@ -62,7 +62,7 @@ export function Account() {
                 .join('')}
             </span>
             <div className="min-w-0">
-              <h1 className="truncate font-display text-xl font-extrabold text-ink">{account.name}</h1>
+              <h1 className="truncate font-display text-xl font-semibold text-ink">{account.name}</h1>
               <p className="truncate text-[12px] text-body">
                 {account.email} · {account.role}
                 {account.vendorId ? ` · ${account.vendorId}` : ''}

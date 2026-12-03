@@ -136,11 +136,38 @@ create table if not exists public.bokataa_snapshots (
   saved_at timestamptz not null default now()
 );
 
+-- ----------------------------------------------------------------------------
+-- Indexes for the storefront query shapes (search, category lanes, vendor
+-- storefronts, price bands, order history). Every one is IF NOT EXISTS so this
+-- file stays idempotent.
+-- ----------------------------------------------------------------------------
 create index if not exists bokataa_products_vendor_idx on public.bokataa_products (vendor_id);
 create index if not exists bokataa_products_published_idx on public.bokataa_products (published, country);
+create index if not exists bokataa_products_category_idx
+  on public.bokataa_products (category, published, country);
+create index if not exists bokataa_products_region_idx
+  on public.bokataa_products (region, published);
+create index if not exists bokataa_products_price_idx
+  on public.bokataa_products (price) where published;
+create index if not exists bokataa_products_rating_idx
+  on public.bokataa_products (rating desc) where published;
+create index if not exists bokataa_products_flags_idx
+  on public.bokataa_products (featured, express, flash_drop) where published;
+
+-- Case-insensitive substring search on titles (search box, /search page).
+create extension if not exists pg_trgm;
+create index if not exists bokataa_products_title_trgm_idx
+  on public.bokataa_products using gin (title gin_trgm_ops);
+create index if not exists bokataa_vendors_brand_trgm_idx
+  on public.bokataa_vendors using gin (brand gin_trgm_ops);
+
 create index if not exists bokataa_orders_status_idx on public.bokataa_orders (status, created_at desc);
+create index if not exists bokataa_orders_tracking_idx on public.bokataa_orders (tracking_id);
+create index if not exists bokataa_orders_email_idx
+  on public.bokataa_orders (lower(email), created_at desc);
 create index if not exists bokataa_waitlist_country_idx on public.bokataa_waitlist (country, created_at desc);
 create index if not exists bokataa_vendors_status_idx on public.bokataa_vendors (status);
+create index if not exists bokataa_vendors_region_idx on public.bokataa_vendors (region, status);
 
 -- Vendor applications are vendor dossiers in PENDING_KYC / INFO_REQUESTED.
 -- This view gives the Control Tower a clean KYC queue.

@@ -415,7 +415,7 @@ export default function VendorPortal() {
             <BokataaLogo className="h-5" />
             <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-forest">Vendor Command Portal</span>
           </div>
-          <h1 className="mt-1 font-display text-2xl font-extrabold text-ink">{vendor.brand}</h1>
+          <h1 className="mt-1 font-display text-2xl font-semibold text-ink">{vendor.brand}</h1>
           <p className="mt-1 text-sm text-body">
             {vendor.city}, {vendor.region} · {vendor.country} · {vendor.commissionRate}% platform commission
           </p>

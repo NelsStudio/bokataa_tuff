@@ -229,6 +229,27 @@ export interface Promo {
   createdAt: string;
 }
 
+export interface Address {
+  id: string;
+  label: string;
+  name: string;
+  phone: string;
+  line1: string;
+  city: string;
+  district: string;
+  isDefault: boolean;
+}
+
+export interface PaymentMethod {
+  id: string;
+  label: string;
+  brand: 'Visa' | 'Mastercard' | 'Raast' | 'Cash on delivery';
+  /** Last four digits only — full card numbers are never stored. */
+  last4: string;
+  expiry: string;
+  isDefault: boolean;
+}
+
 export interface UserAccount {
   id: string;
   name: string;
@@ -244,6 +265,9 @@ export interface UserAccount {
   vendorId?: string;
   title?: string;
   demo?: boolean;
+  phone?: string;
+  addresses?: Address[];
+  paymentMethods?: PaymentMethod[];
 }
 
 export interface AuditEntry {

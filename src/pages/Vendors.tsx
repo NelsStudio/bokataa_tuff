@@ -57,7 +57,7 @@ export function Vendors() {
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-7">
           <div className="max-w-xl">
             <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-jade">Verified origin makers</div>
-            <h1 className="mt-1.5 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">The people behind the passport</h1>
+            <h1 className="mt-1.5 font-display text-[30px] font-semibold leading-tight tracking-[-0.02em] sm:text-[34px]">The people behind the passport</h1>
             <p className="mt-2 text-[12.5px] leading-relaxed text-emerald-50/85">
               Every storefront below is tied to a physical sourcing hub, a tax record and an owner we can name. KYC verified,
               batch documented, shipping from the district it claims.
@@ -65,12 +65,12 @@ export function Vendors() {
           </div>
           <div className="flex gap-4 rounded-xl bg-white/10 px-4 py-3">
             <div>
-              <div className="font-display text-xl font-extrabold">{active.length}</div>
+              <div className="font-display text-xl font-semibold">{active.length}</div>
               <div className="text-[9.5px] uppercase tracking-wide text-emerald-100/70">Active makers</div>
             </div>
             <div className="w-px bg-white/15" />
             <div>
-              <div className="font-display text-xl font-extrabold">{products.filter((p) => p.published).length}</div>
+              <div className="font-display text-xl font-semibold">{products.filter((p) => p.published).length}</div>
               <div className="text-[9.5px] uppercase tracking-wide text-emerald-100/70">Live SKUs</div>
             </div>
           </div>

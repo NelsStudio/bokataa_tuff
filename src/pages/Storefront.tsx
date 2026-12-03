@@ -62,12 +62,12 @@ export function Storefront() {
         <div className="container-page relative py-6 sm:py-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-4">
-              <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-white/15 font-display text-2xl font-extrabold tracking-tight ring-1 ring-white/25 backdrop-blur">
+              <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-white/15 font-display text-2xl font-semibold tracking-tight ring-1 ring-white/25 backdrop-blur">
                 {vendor.brand.slice(0, 2).toUpperCase()}
               </span>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">{vendor.brand}</h1>
+                  <h1 className="font-display text-[30px] font-semibold leading-tight tracking-[-0.02em] sm:text-[34px]">{vendor.brand}</h1>
                   <span className="inline-flex items-center gap-1 rounded bg-jade/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-100 ring-1 ring-jade/40">
                     <Icon name="shield" className="h-3 w-3" /> KYC verified
                   </span>

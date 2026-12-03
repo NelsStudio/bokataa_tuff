@@ -210,7 +210,7 @@ export function Sell() {
             >
               <Icon name={result.waitlisted ? 'clock' : 'check'} className="h-7 w-7" />
             </div>
-            <h1 className="mt-3 text-center font-display text-2xl font-extrabold text-ink">
+            <h1 className="mt-3 text-center font-display text-2xl font-semibold text-ink">
               {result.waitlisted ? `${country.name} early vendor registration received` : 'Seller account created'}
             </h1>
             <p className="mt-1.5 text-center text-sm leading-relaxed text-body">
@@ -313,7 +313,7 @@ export function Sell() {
                 { label: 'Marketplace GMV', value: formatMoney(metrics.gmv, currency) },
               ].map((m) => (
                 <div key={m.label} className="rounded-xl border border-white/12 bg-white/[0.06] px-3 py-3">
-                  <div className="font-display text-xl font-extrabold tracking-tight">{m.value}</div>
+                  <div className="font-display text-xl font-semibold tracking-tight">{m.value}</div>
                   <div className="mt-0.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-emerald-50/60">
                     {m.label}
                   </div>
@@ -361,7 +361,7 @@ export function Sell() {
                 <span className="grid h-9 w-9 place-items-center rounded-lg bg-mint text-forest">
                   <Icon name={s.icon} className="h-5 w-5" />
                 </span>
-                <span className="font-display text-3xl font-extrabold text-line">0{i + 1}</span>
+                <span className="font-display text-3xl font-semibold text-line">0{i + 1}</span>
               </div>
               <h3 className="mt-3 font-display text-[15px] font-bold text-ink">{s.title}</h3>
               <p className="mt-1 text-[12px] leading-relaxed text-body">{s.body}</p>

@@ -17,6 +17,9 @@ import { CountryTeaser } from '../CountryTeaser';
 const TITLES: Record<string, string> = {
   '/': 'Bokataa — Shop the world, one country at a time',
   '/shop': 'Origin market · Bokataa',
+  '/search': 'Search the world market · Bokataa',
+  '/vendors': 'Verified makers · Bokataa',
+  '/profile': 'My profile · Bokataa',
   '/checkout': 'Secure checkout · Bokataa',
   '/orders': 'Your orders · Bokataa',
   '/track': 'Track a shipment · Bokataa',
@@ -86,11 +89,26 @@ export function Layout() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [pathname]);
 
+  /* Keep private surfaces out of search indexes even on hard navigation. */
+  useEffect(() => {
+    const privateRoute = pathname.startsWith('/admin') || pathname.startsWith('/staff-access') || pathname === '/vendor';
+    let tag = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!tag) {
+      tag = document.createElement('meta');
+      tag.name = 'robots';
+      document.head.appendChild(tag);
+    }
+    tag.content = privateRoute ? 'noindex, nofollow' : 'index, follow';
+  }, [pathname]);
+
   useEffect(() => {
     let title = TITLES[pathname] ?? 'Bokataa — World Market';
     if (pathname.startsWith('/product/')) {
       const product = products.find((p) => p.id === pathname.split('/')[2]);
       title = product ? `${product.title} — ${product.region} · Bokataa` : 'Listing · Bokataa';
+    } else if (pathname.startsWith('/store/')) {
+      const vendor = vendors.find((v) => v.id === pathname.split('/')[2]);
+      title = vendor ? `${vendor.brand} — verified maker · Bokataa` : 'Maker storefront · Bokataa';
     } else if (pathname.startsWith('/country/')) {
       const code = pathname.split('/')[2] ?? '';
       const country = countries.find((c) => c.code.toLowerCase() === code.toLowerCase());

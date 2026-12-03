@@ -77,12 +77,12 @@ export function QuickView() {
             <span className="badge">{product.category}</span>
             {product.express && <span className="badge bg-amber-50 text-amber-700">Express next-day</span>}
           </div>
-          <h2 className="mt-2 font-display text-xl font-extrabold leading-snug text-ink">{product.title}</h2>
+          <h2 className="mt-2 font-display text-xl font-semibold leading-snug text-ink">{product.title}</h2>
           <div className="mt-1.5">
             <Stars rating={product.rating} count={product.reviewsCount} size="md" />
           </div>
           <div className="mt-3 flex items-end gap-2">
-            <span className="font-display text-2xl font-extrabold text-forest">{formatMoney(product.price, currency)}</span>
+            <span className="font-display text-2xl font-semibold text-forest">{formatMoney(product.price, currency)}</span>
             {product.compareAt && product.compareAt > product.price && (
               <span className="pb-1 text-sm text-slate-400 line-through">{formatMoney(product.compareAt, currency)}</span>
             )}

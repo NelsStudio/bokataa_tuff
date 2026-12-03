@@ -220,7 +220,8 @@ export function Header() {
     if (scope.startsWith('c:')) params.set('category', scope.slice(2));
     if (scope.startsWith('r:')) params.set('region', scope.slice(2));
     if (scope.startsWith('k:')) setActiveCountry(scope.slice(2));
-    navigate(`/shop?${params.toString()}`);
+    const qs = params.toString();
+    navigate(qs ? `/search?${qs}` : '/search');
     setSearchFocus(false);
     setScopeOpen(false);
   }
@@ -766,9 +767,15 @@ export function Header() {
                               }
                             />
                             <AccountMenuItem
+                              to="/profile"
+                              icon="user"
+                              label="My profile"
+                              onClick={() => setAccountOpen(false)}
+                            />
+                            <AccountMenuItem
                               to="/account"
                               icon="settings"
-                              label="Account settings"
+                              label="Delivery & settings"
                               onClick={() => setAccountOpen(false)}
                             />
                             <AccountMenuItem

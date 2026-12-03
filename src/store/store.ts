@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type {
+  Address,
   CartLine,
   Country,
   Currency,
@@ -8,6 +9,7 @@ import type {
   EmailTemplate,
   Order,
   OrderStage,
+  PaymentMethod,
   Product,
   Promo,
   Review,
@@ -21,6 +23,9 @@ import type {
 import { ORDER_STAGES } from '../types';
 import {
   ADMIN_EMAIL,
+  CLAIM_ALLOWED,
+  CLAIM_KEY_REQUIRED,
+  claimKeyMatches,
   createSalt,
   hashPassword,
   passwordProblems,
@@ -110,7 +115,7 @@ interface Actions {
   setActiveVendorId: (id: string) => void;
   signIn: (email: string, password: string) => { ok: boolean; message: string; role?: Role };
   /** One-time claim of the single Super Admin credential (salted hash only). */
-  claimAdminPassword: (password: string) => { ok: boolean; message: string; role?: Role };
+  claimAdminPassword: (password: string, claimKey?: string) => { ok: boolean; message: string; role?: Role };
   signUp: (input: {
     name: string;
     email: string;
@@ -182,6 +187,14 @@ interface Actions {
   updateAccountRole: (id: string, role: UserAccount['role']) => void;
   toggleAccountStatus: (id: string) => void;
 
+  updateProfile: (patch: { name?: string; phone?: string }) => { ok: boolean; message: string };
+  saveAddress: (input: Omit<Address, 'id' | 'isDefault'> & { isDefault?: boolean }) => { ok: boolean; message: string };
+  removeAddress: (id: string) => void;
+  makeDefaultAddress: (id: string) => void;
+  savePaymentMethod: (input: Omit<PaymentMethod, 'id' | 'isDefault'> & { isDefault?: boolean }) => { ok: boolean; message: string };
+  removePaymentMethod: (id: string) => void;
+  makeDefaultPaymentMethod: (id: string) => void;
+
   setAiConfig: (provider: 'local' | 'openai' | 'gemini', key: string) => void;
   setEmailHook: (url: string) => void;
   logAudit: (action: string, detail: string) => void;
@@ -194,7 +207,7 @@ interface Actions {
 export type Store = StoreState & ToastState & Actions;
 
 const seedState: StoreState = {
-  version: 2,
+  version: 4,
   currency: 'PKR',
   activeCountry: 'PK',
   role: 'customer',
@@ -301,10 +314,19 @@ export const useStore = create<Store>()(
         return { ok: true, message: `Signed in as ${account.name} · ${account.role}`, role };
       },
 
-      claimAdminPassword: (password) => {
+      claimAdminPassword: (password, claimKey) => {
         const state = get();
         const account = state.accounts.find((a) => a.email.toLowerCase() === ADMIN_EMAIL);
         if (!account) return { ok: false, message: 'No Super Admin account is provisioned in this workspace.' };
+        if (!CLAIM_ALLOWED) {
+          return {
+            ok: false,
+            message: 'Claiming is disabled on this deployment. Set VITE_ADMIN_CLAIM_KEY or connect Supabase Auth to enable it.',
+          };
+        }
+        if (CLAIM_KEY_REQUIRED && !claimKeyMatches(claimKey ?? '')) {
+          return { ok: false, message: 'That claim key is not valid for this deployment.' };
+        }
         if (account.passwordHash && account.passwordSalt) {
           return { ok: false, message: 'The Super Admin account is already claimed — sign in with your password.' };
         }
@@ -1582,6 +1604,141 @@ export const useStore = create<Store>()(
         get().notify(`${account.name} ${next.toLowerCase()}`, next === 'ACTIVE' ? 'success' : 'info');
       },
 
+      updateProfile: ({ name, phone }) => {
+        const account = get().accounts.find((a) => a.id === get().sessionUserId);
+        if (!account) return { ok: false, message: 'Sign in to edit your profile.' };
+        const trimmed = name?.trim();
+        if (name !== undefined && (!trimmed || trimmed.length < 2)) {
+          return { ok: false, message: 'Enter your full name.' };
+        }
+        set({
+          accounts: get().accounts.map((a) =>
+            a.id === account.id
+              ? { ...a, name: trimmed ?? a.name, phone: phone !== undefined ? phone.trim() : a.phone }
+              : a,
+          ),
+        });
+        get().notify('Profile updated');
+        return { ok: true, message: 'Profile saved.' };
+      },
+
+      saveAddress: (input) => {
+        const account = get().accounts.find((a) => a.id === get().sessionUserId);
+        if (!account) return { ok: false, message: 'Sign in to save an address.' };
+        if (!input.name.trim() || !input.line1.trim() || !input.city.trim()) {
+          return { ok: false, message: 'Name, street address and city are required.' };
+        }
+        const list = account.addresses ?? [];
+        const makeDefault = input.isDefault === true || list.length === 0;
+        const address: Address = {
+          id: uid('adr'),
+          label: input.label.trim() || (list.length === 0 ? 'Home' : `Address ${list.length + 1}`),
+          name: input.name.trim(),
+          phone: input.phone.trim(),
+          line1: input.line1.trim(),
+          city: input.city.trim(),
+          district: input.district.trim() || input.city.trim(),
+          isDefault: makeDefault,
+        };
+        set({
+          accounts: get().accounts.map((a) =>
+            a.id === account.id
+              ? {
+                  ...a,
+                  addresses: [
+                    ...list.map((item) => ({ ...item, isDefault: makeDefault ? false : item.isDefault })),
+                    address,
+                  ],
+                }
+              : a,
+          ),
+        });
+        get().notify(`${address.label} address saved`);
+        return { ok: true, message: 'Address saved.' };
+      },
+
+      removeAddress: (id) => {
+        const account = get().accounts.find((a) => a.id === get().sessionUserId);
+        if (!account) return;
+        const list = (account.addresses ?? []).filter((a) => a.id !== id);
+        if (list.length && !list.some((a) => a.isDefault)) list[0].isDefault = true;
+        set({
+          accounts: get().accounts.map((a) => (a.id === account.id ? { ...a, addresses: list } : a)),
+        });
+        get().notify('Address removed', 'info');
+      },
+
+      makeDefaultAddress: (id) => {
+        const account = get().accounts.find((a) => a.id === get().sessionUserId);
+        if (!account) return;
+        set({
+          accounts: get().accounts.map((a) =>
+            a.id === account.id
+              ? { ...a, addresses: (a.addresses ?? []).map((item) => ({ ...item, isDefault: item.id === id })) }
+              : a,
+          ),
+        });
+        get().notify('Default delivery address updated');
+      },
+
+      savePaymentMethod: (input) => {
+        const account = get().accounts.find((a) => a.id === get().sessionUserId);
+        if (!account) return { ok: false, message: 'Sign in to save a payment method.' };
+        const digits = input.last4.replace(/\D/g, '').slice(-4);
+        if (input.brand !== 'Cash on delivery' && digits.length !== 4) {
+          return { ok: false, message: 'Enter the last four digits of the card.' };
+        }
+        const list = account.paymentMethods ?? [];
+        const makeDefault = input.isDefault === true || list.length === 0;
+        const method: PaymentMethod = {
+          id: uid('pm'),
+          label: input.label.trim() || `${input.brand} •••• ${digits}`,
+          brand: input.brand,
+          last4: digits,
+          expiry: input.expiry.trim(),
+          isDefault: makeDefault,
+        };
+        set({
+          accounts: get().accounts.map((a) =>
+            a.id === account.id
+              ? {
+                  ...a,
+                  paymentMethods: [
+                    ...list.map((item) => ({ ...item, isDefault: makeDefault ? false : item.isDefault })),
+                    method,
+                  ],
+                }
+              : a,
+          ),
+        });
+        get().notify('Payment method saved');
+        return { ok: true, message: 'Payment method saved.' };
+      },
+
+      removePaymentMethod: (id) => {
+        const account = get().accounts.find((a) => a.id === get().sessionUserId);
+        if (!account) return;
+        const list = (account.paymentMethods ?? []).filter((p) => p.id !== id);
+        if (list.length && !list.some((p) => p.isDefault)) list[0].isDefault = true;
+        set({
+          accounts: get().accounts.map((a) => (a.id === account.id ? { ...a, paymentMethods: list } : a)),
+        });
+        get().notify('Payment method removed', 'info');
+      },
+
+      makeDefaultPaymentMethod: (id) => {
+        const account = get().accounts.find((a) => a.id === get().sessionUserId);
+        if (!account) return;
+        set({
+          accounts: get().accounts.map((a) =>
+            a.id === account.id
+              ? { ...a, paymentMethods: (a.paymentMethods ?? []).map((item) => ({ ...item, isDefault: item.id === id })) }
+              : a,
+          ),
+        });
+        get().notify('Default payment method updated');
+      },
+
       setAiConfig: (aiProvider, aiKey) => {
         set({ aiProvider, aiKey });
         get().notify(
@@ -1676,12 +1833,21 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'bokataa-store-v1',
-      version: 3,
+      version: 4,
       /** v3 collapses governance to one unclaimed Super Admin identity: legacy
-       *  plaintext admin credentials are dropped and every session is revoked. */
+       *  plaintext admin credentials are dropped and every session is revoked.
+       *  v4 adds saved addresses and payment methods to accounts. */
       migrate: (persisted, version) => {
         const saved = (persisted ?? {}) as Partial<Store>;
-        if (version >= 3) return saved as Store;
+        if (version >= 4) return saved as Store;
+        if (version === 3) {
+          const accounts = (saved.accounts ?? []).map((a) => ({
+            ...a,
+            addresses: Array.isArray(a.addresses) ? a.addresses : [],
+            paymentMethods: Array.isArray(a.paymentMethods) ? a.paymentMethods : [],
+          }));
+          return { ...saved, version: 4, accounts } as Store;
+        }
         const previousAccounts = Array.isArray(saved.accounts) ? saved.accounts : [];
         const claimedAdmin = previousAccounts.find(
           (a) => a.email.toLowerCase() === ADMIN_EMAIL && Boolean(a.passwordHash && a.passwordSalt),
@@ -1694,6 +1860,7 @@ export const useStore = create<Store>()(
         );
         return {
           ...seedState,
+          version: 4,
           currency: saved.currency ?? seedState.currency,
           activeCountry: saved.activeCountry ?? seedState.activeCountry,
           cart: Array.isArray(saved.cart) ? saved.cart : [],

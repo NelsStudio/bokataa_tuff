@@ -25,6 +25,35 @@ export function isAdminEmail(email: string): boolean {
   return email.trim().toLowerCase() === ADMIN_EMAIL;
 }
 
+/* ---------------------------------------------------------------- claim gate */
+
+const configuredClaimKey = String(import.meta.env.VITE_ADMIN_CLAIM_KEY ?? '').trim();
+
+/**
+ * Public deployments must not accept an anonymous first-claim: otherwise the
+ * first visitor to the URL owns governance. A claim key (or Supabase Auth)
+ * has to be provisioned before /staff-access will accept a new password.
+ */
+export const ADMIN_CLAIM_KEY = configuredClaimKey;
+export const CLAIM_KEY_REQUIRED = configuredClaimKey.length >= 6;
+export const CLAIM_ALLOWED = CLAIM_KEY_REQUIRED || isLocalOrigin();
+
+export function isLocalOrigin(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+}
+
+/** Constant-time-ish comparison so a wrong key leaks no prefix information. */
+export function claimKeyMatches(candidate: string): boolean {
+  if (!CLAIM_KEY_REQUIRED) return false;
+  const a = candidate.trim();
+  if (a.length !== configuredClaimKey.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ configuredClaimKey.charCodeAt(i);
+  return diff === 0;
+}
+
 /* ------------------------------------------------------------- password policy */
 
 const COMMON_PREFIXES = ['password', 'bokataa', 'admin', 'qwerty', '123456', 'letmein', 'welcome'];
