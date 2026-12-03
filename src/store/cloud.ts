@@ -34,13 +34,24 @@ interface CloudStore {
   refreshStatus: () => Promise<void>;
 }
 
+/** Credential material never leaves the device, not even as a digest. */
+function redactAccounts(accounts: UserAccount[]): UserAccount[] {
+  return accounts.map((account) => {
+    const { password, passwordSalt, passwordHash, ...rest } = account;
+    void password;
+    void passwordSalt;
+    void passwordHash;
+    return rest as UserAccount;
+  });
+}
+
 function payloadFromState(state: StoreState): CloudPayload {
   return {
     products: state.products,
     vendors: state.vendors,
     orders: state.orders,
     waitlist: state.waitlist,
-    accounts: state.accounts,
+    accounts: redactAccounts(state.accounts),
     audit: state.audit,
     countries: state.countries,
     promos: state.promos,

@@ -621,7 +621,12 @@ export default function VendorPortal() {
                     </td>
                     <td>
                       <div className="flex flex-wrap gap-1">
-                        <span className={cn('badge', p.published ? 'badge-live' : 'badge-neutral')}>{p.published ? 'Live' : 'Hidden'}</span>
+                        <span className={cn('badge', p.moderation === 'REJECTED' ? 'badge-danger' : p.moderation === 'PENDING' ? 'badge-warn' : p.published ? 'badge-live' : 'badge-neutral')}>
+                          {p.moderation === 'PENDING' ? 'In review' : p.moderation === 'REJECTED' ? 'Rejected' : p.published ? 'Live' : 'Hidden'}
+                        </span>
+                        {p.moderation === 'REJECTED' && p.moderationNote && (
+                          <span className="text-[10px] text-rose-600">{p.moderationNote}</span>
+                        )}
                         {p.featured && <span className="badge badge-mint">Featured</span>}
                         {p.stock === 0 && <span className="badge badge-warn">Restocking</span>}
                       </div>
@@ -927,9 +932,11 @@ export default function VendorPortal() {
                   <ProductArt motif={form.motifs[0] ?? 'jar'} palette={form.palette} rounded="rounded-lg" />
                 </div>
                 <div className="space-y-1.5">
-                  <Toggle checked={form.published} onChange={(v) => setForm({ ...form, published: v })} label="Published" />
                   <Toggle checked={form.express} onChange={(v) => setForm({ ...form, express: v })} label="Express eligible" />
-                  <Toggle checked={form.featured} onChange={(v) => setForm({ ...form, featured: v })} label="Feature on homepage" />
+                  <p className="max-w-[220px] text-[10.5px] leading-relaxed text-slate-500">
+                    New and edited listings go to the Bokataa review queue. Publishing and homepage features are approved by
+                    the marketplace team.
+                  </p>
                 </div>
               </div>
             </div>

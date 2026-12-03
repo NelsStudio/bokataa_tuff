@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { cartTotals, useCartLines, useStore } from '../store/store';
 import { useUiStore } from '../store/ui';
@@ -67,6 +67,14 @@ export function Checkout() {
   const [error, setError] = useState('');
   const [placedId, setPlacedId] = useState<string | null>(null);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
+
+  const paymentProviders = useStore((s) => s.paymentProviders);
+
+  // A saved card can never silently preselect a method the marketplace has not
+  // enabled — provider-backed options stay off until they are integrated.
+  useEffect(() => {
+    if (payment !== 'cod' && !paymentProviders[payment]) setPayment('cod');
+  }, [payment, paymentProviders]);
 
   const country = countries.find((c) => c.code === activeCountry) ?? countries[0];
   const { subtotal, items, packSavings } = cartTotals(lines, country);
@@ -430,19 +438,24 @@ export function Checkout() {
             {step === 2 && (
               <div>
                 <h2 className="font-display text-base font-bold text-ink">How would you like to pay?</h2>
-                <p className="mt-0.5 text-[11px] text-slate-500">Card details are never stored on Bokataa servers — payment is authorised by your bank at confirmation.</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Bokataa never stores card numbers. Cash on delivery is live today; card and Raast go live once a payment
+                  provider is connected and enabled by the marketplace team.
+                </p>
                 <div className="mt-4 space-y-2.5">
                   {([
-                    { id: 'cod' as const, title: 'Cash on Delivery', body: 'Pay the rider when the parcel arrives.', icon: 'money' as const },
-                    { id: 'card' as const, title: 'Debit / Credit card', body: 'Visa, Mastercard — authorised on order placement.', icon: 'lock' as const },
-                    { id: 'raast' as const, title: 'Raast / Bank transfer', body: 'A transfer reference is generated on confirmation.', icon: 'building' as const },
+                    { id: 'cod' as const, title: 'Cash on Delivery', body: 'Pay the rider when the parcel arrives.', icon: 'money' as const, enabled: true },
+                    { id: 'card' as const, title: 'Debit / Credit card', body: 'Awaiting payment-provider integration.', icon: 'lock' as const, enabled: paymentProviders.card },
+                    { id: 'raast' as const, title: 'Raast / Bank transfer', body: 'Awaiting payment-provider integration.', icon: 'building' as const, enabled: paymentProviders.raast },
                   ]).map((p) => (
                     <button
                       key={p.id}
-                      onClick={() => setPayment(p.id)}
+                      disabled={!p.enabled}
+                      onClick={() => p.enabled && setPayment(p.id)}
                       className={cn(
                         'flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition',
                         payment === p.id ? 'border-forest bg-mint/40 ring-1 ring-forest/20' : 'border-line hover:border-emerald-200',
+                        !p.enabled && 'cursor-not-allowed opacity-60 hover:border-line',
                       )}
                     >
                       <span className={cn('grid h-9 w-9 place-items-center rounded-lg', payment === p.id ? 'bg-forest text-white' : 'bg-alabaster text-forest')}>
@@ -452,23 +465,21 @@ export function Checkout() {
                         <span className="block text-[12.5px] font-bold text-ink">{p.title}</span>
                         <span className="block text-[11px] text-body">{p.body}</span>
                       </span>
-                      <span className={cn('ml-auto grid h-4 w-4 place-items-center rounded-full border', payment === p.id ? 'border-forest bg-forest text-white' : 'border-slate-300')}>
+                      {!p.enabled && (
+                        <span className="ml-auto rounded-full bg-canvas px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-slate-500 ring-1 ring-line">
+                          Not enabled
+                        </span>
+                      )}
+                      <span className={cn('grid h-4 w-4 place-items-center rounded-full border', p.enabled ? 'ml-auto' : '', payment === p.id ? 'border-forest bg-forest text-white' : 'border-slate-300')}>
                         {payment === p.id && <Icon name="check" className="h-2.5 w-2.5" />}
                       </span>
                     </button>
                   ))}
                 </div>
-                {payment === 'card' && (
-                  <div className="mt-3 grid gap-2 rounded-lg border border-line bg-alabaster p-3 sm:grid-cols-3">
-                    <input className="input bg-white" placeholder="Card number" defaultValue="4242 4242 4242 4242" />
-                    <input className="input bg-white" placeholder="MM / YY" defaultValue="11 / 29" />
-                    <input className="input bg-white" placeholder="CVC" defaultValue="123" />
-                  </div>
-                )}
-                {payment === 'raast' && (
+                {payment !== 'cod' && !paymentProviders[payment] && (
                   <div className="mt-3 rounded-lg border border-line bg-alabaster p-3 text-[11px] text-body">
-                    Transfer to <span className="font-mono font-bold text-ink">PK36SCBL0000001123456702</span> (Bokataa
-                    Collections) and quote your tracking ID after placing the order.
+                    No card or Raast payments are taken yet. Choose cash on delivery — the order is recorded with a payment
+                    status of <span className="font-semibold text-ink">awaiting provider</span> and nothing is charged.
                   </div>
                 )}
               </div>

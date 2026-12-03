@@ -42,6 +42,7 @@ export function CatalogTab({ focusProductId }: { focusProductId?: string }) {
   const currency = useStore((s) => s.currency);
   const toggleFeatured = useStore((s) => s.toggleProductFeatured);
   const togglePublished = useStore((s) => s.toggleProductPublished);
+  const rejectProduct = useStore((s) => s.rejectProduct);
   const deleteProduct = useStore((s) => s.deleteProduct);
   const updateProduct = useStore((s) => s.updateProduct);
   const createProduct = useStore((s) => s.createProduct);
@@ -231,6 +232,8 @@ export function CatalogTab({ focusProductId }: { focusProductId?: string }) {
                   <td className={TD}>
                     <div className="flex flex-wrap gap-1">
                       <span className={cn('badge', p.published ? 'badge-live' : 'badge-neutral')}>{p.published ? 'Live' : 'Hidden'}</span>
+                      {p.moderation === 'PENDING' && <span className="badge badge-warn">In review</span>}
+                      {p.moderation === 'REJECTED' && <span className="badge badge-danger">Rejected</span>}
                       {p.featured && <span className="badge badge-warn">Featured</span>}
                     </div>
                   </td>
@@ -243,7 +246,14 @@ export function CatalogTab({ focusProductId }: { focusProductId?: string }) {
                         <Icon name="mapPin" className="h-3 w-3" /> Origin
                       </button>
                       <button className="btn-tower h-7 px-2 text-[10px]" onClick={() => togglePublished(p.id)}>
-                        <Icon name="eye" className="h-3 w-3" /> {p.published ? 'Hide' : 'Publish'}
+                        <Icon name="eye" className="h-3 w-3" /> {p.published ? 'Hide' : 'Approve'}
+                      </button>
+                      <button
+                        className="btn-tower h-7 px-2 text-[10px] text-rose-300"
+                        onClick={() => rejectProduct(p.id, 'Origin documentation incomplete.')}
+                        title="Send the listing back to the vendor"
+                      >
+                        <Icon name="close" className="h-3 w-3" /> Reject
                       </button>
                       <button className="btn-tower h-7 px-2 text-[10px] text-rose-300" onClick={() => setDeleteTarget(p)}>
                         <Icon name="trash" className="h-3 w-3" />
@@ -1267,8 +1277,44 @@ export function SystemTab() {
     reader.readAsText(file);
   };
 
+  const paymentProviders = useStore((s) => s.paymentProviders);
+  const setPaymentProvider = useStore((s) => s.setPaymentProvider);
+
   return (
     <div className="space-y-4">
+      <Panel
+        title="Launch configuration"
+        sub="Provider-backed payments stay off until the integration is configured, tested and enabled here."
+      >
+        <div className="grid gap-2 sm:grid-cols-2">
+          {([
+            { key: 'card' as const, label: 'Card payments', detail: 'Visa / Mastercard through a payment provider' },
+            { key: 'raast' as const, label: 'Raast / bank transfer', detail: 'State Bank Raast rails' },
+          ]).map((item) => (
+            <div
+              key={item.key}
+              className="flex items-center justify-between gap-3 rounded-lg border border-towerLine bg-tower/60 px-3 py-2.5"
+            >
+              <div>
+                <div className="text-[12px] font-semibold text-slate-100">{item.label}</div>
+                <div className="text-[10px] text-slate-500">{item.detail}</div>
+              </div>
+              <button
+                className={cn(
+                  paymentProviders[item.key] ? 'btn-jade h-7 px-2.5 text-[10px]' : 'btn-tower h-7 px-2.5 text-[10px]',
+                )}
+                onClick={() => setPaymentProvider(item.key, !paymentProviders[item.key])}
+              >
+                {paymentProviders[item.key] ? 'Enabled' : 'Disabled'}
+              </button>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-[10.5px] leading-relaxed text-amber-300/90">
+          Enabling a method only offers it at checkout. Orders stay recorded as “awaiting provider” until a verified
+          payment callback confirms settlement — the browser never marks an order paid.
+        </p>
+      </Panel>
       <DatabasePanel />
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel

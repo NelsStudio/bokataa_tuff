@@ -47,6 +47,7 @@ import {
 import { buildEmail, deliverEmail, TEMPLATE_CATEGORY } from '../lib/emailService';
 import { formatMoney, generateTrackingId, maskIban, uid } from '../lib/format';
 import { lineTotal, packSavings, packUnitPrice } from '../lib/pricing';
+import { paymentStatusFor, quoteOrder, resolveCart, vendorProductPatch } from '../lib/commerce';
 
 interface PlaceOrderInput {
   customerName: string;
@@ -157,11 +158,15 @@ interface Actions {
   updateCountry: (code: string, patch: Partial<Country>) => void;
   addCountry: (input: Pick<Country, 'code' | 'name' | 'flag' | 'status' | 'currency' | 'regions'>) => void;
 
-  createProduct: (input: ProductInput) => Product;
+  createProduct: (input: ProductInput) => Product | null;
   updateProduct: (id: string, patch: Partial<Product>) => void;
   deleteProduct: (id: string) => void;
   toggleProductPublished: (id: string) => void;
   toggleProductFeatured: (id: string) => void;
+  /** Staff-only moderation rejection with a reason for the vendor. */
+  rejectProduct: (id: string, note: string) => void;
+  /** Launch switches for provider-backed payments. */
+  setPaymentProvider: (kind: 'card' | 'raast', enabled: boolean) => void;
 
   submitVendorApplication: (input: VendorApplicationInput) => { vendorId: string | null; waitlisted: boolean };
   approveVendor: (id: string, commission?: number) => void;
@@ -206,8 +211,29 @@ interface Actions {
 
 export type Store = StoreState & ToastState & Actions;
 
+/* ---------------------------------------------------------------- authority */
+
+function sessionAccount(state: StoreState): UserAccount | undefined {
+  return state.sessionUserId ? state.accounts.find((a) => a.id === state.sessionUserId) : undefined;
+}
+
+function isStaffAccount(account?: UserAccount): boolean {
+  return account?.role === 'Super Admin' || account?.role === 'Ops Manager';
+}
+
+/**
+ * Store-level guard for every governance mutation. Route guards protect the UI;
+ * this protects the data, so a feature outside `/admin` (or a console call)
+ * cannot approve vendors, publish listings, move money or change roles.
+ */
+function guardStaff(state: Store, action: string): boolean {
+  if (isStaffAccount(sessionAccount(state))) return true;
+  state.notify(`Only Bokataa staff can ${action}.`, 'error');
+  return false;
+}
+
 const seedState: StoreState = {
-  version: 4,
+  version: 5,
   currency: 'PKR',
   activeCountry: 'PK',
   role: 'customer',
@@ -262,6 +288,7 @@ const seedState: StoreState = {
   aiKey: '',
   aiProvider: 'local',
   emailHookUrl: '',
+  paymentProviders: { card: false, raast: false },
 };
 
 export const useStore = create<Store>()(
@@ -284,22 +311,30 @@ export const useStore = create<Store>()(
         if (!account) return { ok: false, message: 'Incorrect email or password.' };
         if (account.status !== 'ACTIVE') return { ok: false, message: 'This account is suspended. Use the Control Tower to reactivate it.' };
         const isStaff = account.role === 'Super Admin' || account.role === 'Ops Manager';
-        if (isStaff) {
-          if (!account.passwordSalt || !account.passwordHash) {
-            return { ok: false, message: 'This admin account has not been claimed yet — set its password on /staff-access.' };
-          }
+        let upgraded: UserAccount | undefined;
+        if (account.passwordSalt && account.passwordHash) {
           if (!verifyPassword(password, account.passwordSalt, account.passwordHash)) {
             return { ok: false, message: 'Incorrect email or password.' };
           }
-        } else {
-          if (!account.password) return { ok: false, message: 'This account has no local password — use Supabase Auth or create an account.' };
+        } else if (isStaff) {
+          return { ok: false, message: 'This admin account has not been claimed yet — set its password on /staff-access.' };
+        } else if (account.password) {
+          // Seeded demo rows predate password hashing: verify once, then replace
+          // the plaintext value with a salted digest so it never persists again.
           if (account.password !== password) return { ok: false, message: 'Incorrect email or password.' };
+          const salt = createSalt();
+          upgraded = { ...account, password: undefined, passwordSalt: salt, passwordHash: hashPassword(password, salt) };
+        } else {
+          return { ok: false, message: 'This account has no local password — use Supabase Auth or create an account.' };
         }
         const role: Role = account.role === 'Vendor' ? 'vendor' : account.role === 'Customer' ? 'customer' : 'admin';
         set({
           sessionUserId: account.id,
           role,
           activeVendorId: account.vendorId ?? get().activeVendorId,
+          ...(upgraded
+            ? { accounts: get().accounts.map((a) => (a.id === upgraded!.id ? upgraded! : a)) }
+            : {}),
           audit: [
             {
               id: uid('a'),
@@ -368,6 +403,7 @@ export const useStore = create<Store>()(
         }
         const accountRole: UserAccount['role'] = role === 'vendor' ? 'Vendor' : 'Customer';
         const appRole: Role = role === 'vendor' ? 'vendor' : 'customer';
+        const salt = password ? createSalt() : undefined;
         const account: UserAccount = {
           id: uid('u'),
           name: trimmedName,
@@ -375,7 +411,10 @@ export const useStore = create<Store>()(
           role: accountRole,
           status: 'ACTIVE',
           joined: new Date().toISOString(),
-          password,
+          // Only a salted digest is persisted — never the plaintext password.
+          password: undefined,
+          passwordSalt: salt,
+          passwordHash: password && salt ? hashPassword(password, salt) : undefined,
           vendorId,
           title: role === 'vendor' ? 'Marketplace vendor' : 'Customer',
         };
@@ -504,11 +543,21 @@ export const useStore = create<Store>()(
 
       placeOrder: (input) => {
         const state = get();
-        const lines = state.cart
-          .map((l) => ({ line: l, product: state.products.find((p) => p.id === l.productId) }))
-          .filter((x): x is { line: CartLine; product: Product } => Boolean(x.product));
+        // Catalogue state is re-validated here: availability, seller status and
+        // stock all come from the store, never from the checkout form.
+        const { lines, issues } = resolveCart(state.cart, state.products, state.vendors);
+        if (issues.length) {
+          state.notify(issues[0].message, 'error', {
+            detail: issues.length > 1 ? `${issues.length - 1} more line(s) need attention.` : undefined,
+          });
+          return null;
+        }
         if (lines.length === 0) {
           state.notify('Your cart is empty.', 'error');
+          return null;
+        }
+        if (input.payment !== 'cod' && !state.paymentProviders[input.payment]) {
+          state.notify('Card and Raast payments are not enabled yet — choose Cash on Delivery.', 'error');
           return null;
         }
         const country = state.countries.find((c) => c.code === state.activeCountry) ?? state.countries[0];
@@ -520,22 +569,13 @@ export const useStore = create<Store>()(
           state.notify(`${country.name} has not launched yet — join the waitlist for early access.`, 'error');
           return null;
         }
-        const subtotal = lines.reduce((sum, x) => sum + lineTotal(x.product.price, x.line.qty), 0);
-        const packDiscountTotal = lines.reduce((sum, x) => sum + packSavings(x.product.price, x.line.qty), 0);
-        const promo = input.promoCode
-          ? state.promos.find(
-              (p) => p.code.toUpperCase() === input.promoCode!.toUpperCase() && p.active && subtotal >= p.minSpend,
-            )
+        const requestedPromo = input.promoCode
+          ? state.promos.find((p) => p.code.toUpperCase() === input.promoCode!.toUpperCase() && p.active)
           : undefined;
-        const discount = promo ? Math.round((subtotal * promo.percent) / 100) : 0;
-        const shipping =
-          input.tier === 'express'
-            ? country.expressFee
-            : subtotal - discount >= country.freeShippingThreshold
-              ? 0
-              : country.shippingFlat;
-        const tax = Math.round(((subtotal - discount) * country.taxRate) / 100);
-        const total = subtotal - discount + shipping + tax;
+        // One canonical money calculation for cart, checkout and the order row.
+        const quote = quoteOrder({ lines, country, tier: input.tier, promo: requestedPromo });
+        const { subtotal, discount, shipping, tax, total, packSavings: packDiscountTotal } = quote;
+        const promo = quote.promo;
         const nowIso = new Date().toISOString();
         const trackingId = generateTrackingId(country.code);
         const order: Order = {
@@ -559,6 +599,7 @@ export const useStore = create<Store>()(
           })),
           tier: input.tier,
           payment: input.payment,
+          paymentStatus: paymentStatusFor(input.payment),
           subtotal,
           shipping,
           tax,
@@ -573,10 +614,8 @@ export const useStore = create<Store>()(
               at: nowIso,
               note:
                 input.payment === 'cod'
-                  ? 'Order placed. Cash on delivery selected.'
-                  : input.payment === 'card'
-                    ? 'Order placed. Card payment authorised.'
-                    : 'Order placed. Raast / bank transfer reference generated.',
+                  ? 'Order placed. Cash on delivery — the rider collects payment on arrival.'
+                  : 'Order placed. Payment is awaiting confirmation from the payment provider — no charge has been taken.',
               actor: input.customerName,
             },
           ],
@@ -648,6 +687,13 @@ export const useStore = create<Store>()(
         const state = get();
         const order = state.orders.find((o) => o.id === orderId);
         if (!order) return;
+        const actorAccount = sessionAccount(state);
+        const ownsLane =
+          actorAccount?.role === 'Vendor' && Boolean(actorAccount.vendorId) && extra?.vendorId === actorAccount.vendorId;
+        if (!isStaffAccount(actorAccount) && !ownsLane) {
+          state.notify('Only the vendor handling this parcel, or Bokataa staff, can move it forward.', 'error');
+          return;
+        }
         const nowIso = new Date().toISOString();
         const vendorId = extra?.vendorId;
         const vendor = vendorId ? state.vendors.find((v) => v.id === vendorId) : undefined;
@@ -751,6 +797,7 @@ export const useStore = create<Store>()(
 
       cancelOrder: (orderId, by = 'ops') => {
         const state = get();
+        if (by === 'ops' && !guardStaff(state, 'cancel orders from the ops desk')) return;
         const order = state.orders.find((o) => o.id === orderId);
         if (!order) return;
         if (order.status === 'CANCELLED') {
@@ -887,6 +934,7 @@ export const useStore = create<Store>()(
 
       logOrderException: (orderId, note) => {
         const state = get();
+        if (!guardStaff(state, 'log delivery exceptions')) return;
         const nowIso = new Date().toISOString();
         set({
           orders: state.orders.map((o) =>
@@ -917,6 +965,7 @@ export const useStore = create<Store>()(
 
       refundOrder: (orderId, amount, restock) => {
         const state = get();
+        if (!guardStaff(state, 'issue refunds')) return;
         const order = state.orders.find((o) => o.id === orderId);
         if (!order) return;
         const nowIso = new Date().toISOString();
@@ -949,6 +998,7 @@ export const useStore = create<Store>()(
 
       updateCountry: (code, patch) => {
         const state = get();
+        if (!guardStaff(state, 'change country launch status')) return;
         set({
           countries: state.countries.map((c) => (c.code === code ? { ...c, ...patch } : c)),
           audit: [
@@ -967,6 +1017,7 @@ export const useStore = create<Store>()(
 
       addCountry: (input) => {
         const state = get();
+        if (!guardStaff(state, 'add markets')) return;
         if (state.countries.some((c) => c.code.toUpperCase() === input.code.toUpperCase())) {
           state.notify('That country code is already configured.', 'error');
           return;
@@ -1005,15 +1056,34 @@ export const useStore = create<Store>()(
       },
 
       createProduct: (input) => {
+        const state = get();
+        const actor = sessionAccount(state);
+        const staff = isStaffAccount(actor);
+        const vendor = state.vendors.find((v) => v.id === input.vendorId);
+        if (!staff) {
+          if (!actor || actor.role !== 'Vendor' || actor.vendorId !== input.vendorId) {
+            state.notify('You can only add listings to your own storefront.', 'error');
+            return null;
+          }
+          // Approval has to happen before a vendor can sell.
+          if (!vendor || vendor.status !== 'ACTIVE') {
+            state.notify('Your storefront must be approved by Bokataa before listings go live.', 'error');
+            return null;
+          }
+        }
         const nowIso = new Date().toISOString();
         const product: Product = {
           ...input,
           id: uid('p'),
-          country: get().vendors.find((v) => v.id === input.vendorId)?.country ?? get().activeCountry,
+          country: vendor?.country ?? state.activeCountry,
           rating: 0,
           reviewsCount: 0,
           createdAt: nowIso,
           flashDrop: false,
+          // Vendors enter the moderation queue unpublished; staff can publish.
+          published: staff ? input.published : false,
+          featured: staff ? input.featured : false,
+          moderation: staff ? 'APPROVED' : 'PENDING',
         };
         set({
           products: [product, ...get().products],
@@ -1028,18 +1098,49 @@ export const useStore = create<Store>()(
             ...get().audit,
           ],
         });
-        get().notify(`${product.title} published to the origin catalog`);
+        get().notify(
+          staff ? `${product.title} published to the origin catalog` : `${product.title} submitted for Bokataa review`,
+          staff ? 'success' : 'info',
+        );
         return product;
       },
 
       updateProduct: (id, patch) => {
-        set({ products: get().products.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
-        get().notify('Listing updated');
+        const state = get();
+        const product = state.products.find((p) => p.id === id);
+        if (!product) return;
+        const actor = sessionAccount(state);
+        if (isStaffAccount(actor)) {
+          set({ products: state.products.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+          get().notify('Listing updated');
+          return;
+        }
+        if (!actor || actor.role !== 'Vendor' || actor.vendorId !== product.vendorId) {
+          state.notify('You can only edit listings in your own storefront.', 'error');
+          return;
+        }
+        // Vendors cannot publish, feature, re-price reviews or move a listing to
+        // another seller; any edit returns the listing to the review queue.
+        const safePatch = vendorProductPatch(patch);
+        set({
+          products: state.products.map((p) =>
+            p.id === id
+              ? { ...p, ...safePatch, published: false, moderation: 'PENDING', moderationNote: undefined }
+              : p,
+          ),
+        });
+        get().notify('Listing updated — re-submitted for review');
       },
 
       deleteProduct: (id) => {
         const state = get();
         const product = state.products.find((p) => p.id === id);
+        if (!product) return;
+        const actor = sessionAccount(state);
+        if (!isStaffAccount(actor) && (!actor || actor.vendorId !== product.vendorId)) {
+          state.notify('You can only remove listings in your own storefront.', 'error');
+          return;
+        }
         set({
           products: state.products.filter((p) => p.id !== id),
           cart: state.cart.filter((l) => l.productId !== id),
@@ -1059,10 +1160,15 @@ export const useStore = create<Store>()(
 
       toggleProductPublished: (id) => {
         const state = get();
+        if (!guardStaff(state, 'approve or publish listings')) return;
         const product = state.products.find((p) => p.id === id);
         if (!product) return;
         set({
-          products: state.products.map((p) => (p.id === id ? { ...p, published: !p.published } : p)),
+          products: state.products.map((p) =>
+            p.id === id
+              ? { ...p, published: !p.published, moderation: p.published ? p.moderation : 'APPROVED', moderationNote: undefined }
+              : p,
+          ),
           audit: [
             {
               id: uid('a'),
@@ -1078,7 +1184,9 @@ export const useStore = create<Store>()(
       },
 
       toggleProductFeatured: (id) => {
-        const product = get().products.find((p) => p.id === id);
+        const state = get();
+        if (!guardStaff(state, 'feature listings')) return;
+        const product = state.products.find((p) => p.id === id);
         if (!product) return;
         set({ products: get().products.map((p) => (p.id === id ? { ...p, featured: !p.featured } : p)) });
         get().notify(product.featured ? 'Removed from homepage features' : 'Featured on homepage');
@@ -1196,8 +1304,13 @@ export const useStore = create<Store>()(
 
       approveVendor: (id, commission) => {
         const state = get();
+        if (!guardStaff(state, 'approve vendor applications')) return;
         const vendor = state.vendors.find((v) => v.id === id);
         if (!vendor) return;
+        if (vendor.status === 'SUSPENDED') {
+          state.notify('Reactivate this vendor before approving it again.', 'error');
+          return;
+        }
         const nowIso = new Date().toISOString();
         const rate = commission ?? vendor.commissionRate;
         const country = state.countries.find((c) => c.code === vendor.country);
@@ -1245,6 +1358,7 @@ export const useStore = create<Store>()(
 
       requestVendorInfo: (id, note) => {
         const state = get();
+        if (!guardStaff(state, 'request vendor information')) return;
         const vendor = state.vendors.find((v) => v.id === id);
         if (!vendor) return;
         const nowIso = new Date().toISOString();
@@ -1288,6 +1402,7 @@ export const useStore = create<Store>()(
 
       suspendVendor: (id) => {
         const state = get();
+        if (!guardStaff(state, 'suspend vendors')) return;
         const vendor = state.vendors.find((v) => v.id === id);
         if (!vendor) return;
         const nowIso = new Date().toISOString();
@@ -1330,6 +1445,7 @@ export const useStore = create<Store>()(
 
       reactivateVendor: (id) => {
         const state = get();
+        if (!guardStaff(state, 'reactivate vendors')) return;
         const vendor = state.vendors.find((v) => v.id === id);
         if (!vendor) return;
         set({
@@ -1351,6 +1467,7 @@ export const useStore = create<Store>()(
 
       setVendorCommission: (id, rate) => {
         const state = get();
+        if (!guardStaff(state, 'set vendor commission')) return;
         const vendor = state.vendors.find((v) => v.id === id);
         if (!vendor) return;
         set({
@@ -1371,6 +1488,12 @@ export const useStore = create<Store>()(
 
       requestPayout: (vendorId, amount) => {
         const state = get();
+        const actor = sessionAccount(state);
+        // A partner may only draw down its own balance.
+        if (!isStaffAccount(actor) && (!actor || actor.vendorId !== vendorId)) {
+          state.notify('You can only request a payout for your own storefront.', 'error');
+          return;
+        }
         const vendor = state.vendors.find((v) => v.id === vendorId);
         if (!vendor) return;
         set({
@@ -1400,6 +1523,7 @@ export const useStore = create<Store>()(
 
       approvePayout: (payoutId) => {
         const state = get();
+        if (!guardStaff(state, 'release vendor payouts')) return;
         const payout = state.payouts.find((p) => p.id === payoutId);
         if (!payout) return;
         const vendor = state.vendors.find((v) => v.id === payout.vendorId);
@@ -1558,6 +1682,8 @@ export const useStore = create<Store>()(
       },
 
       updateAccountRole: (id, role) => {
+        const state = get();
+        if (!guardStaff(state, 'change account roles')) return;
         const account = get().accounts.find((a) => a.id === id);
         if (!account) return;
         if (account.role === 'Super Admin' || account.role === 'Ops Manager') {
@@ -1585,6 +1711,8 @@ export const useStore = create<Store>()(
       },
 
       toggleAccountStatus: (id) => {
+        const state = get();
+        if (!guardStaff(state, 'suspend accounts')) return;
         const account = get().accounts.find((a) => a.id === id);
         if (!account) return;
         const next = account.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
@@ -1739,6 +1867,50 @@ export const useStore = create<Store>()(
         get().notify('Default payment method updated');
       },
 
+      rejectProduct: (id, note) => {
+        const state = get();
+        if (!guardStaff(state, 'reject listings')) return;
+        const product = state.products.find((p) => p.id === id);
+        if (!product) return;
+        set({
+          products: state.products.map((p) =>
+            p.id === id
+              ? { ...p, published: false, moderation: 'REJECTED', moderationNote: note.trim() || 'Does not meet origin documentation requirements.' }
+              : p,
+          ),
+          audit: [
+            {
+              id: uid('a'),
+              at: new Date().toISOString(),
+              actor: 'Super Admin · Catalog moderation',
+              action: 'PRODUCT_REJECTED',
+              detail: `${product.title} rejected: ${note.trim() || 'origin documentation incomplete'}.`,
+            },
+            ...state.audit,
+          ],
+        });
+        get().notify(`${product.title} rejected — the vendor has been notified`);
+      },
+
+      setPaymentProvider: (kind, enabled) => {
+        const state = get();
+        if (!guardStaff(state, 'configure payment providers')) return;
+        set({
+          paymentProviders: { ...state.paymentProviders, [kind]: enabled },
+          audit: [
+            {
+              id: uid('a'),
+              at: new Date().toISOString(),
+              actor: 'Super Admin · Launch configuration',
+              action: 'PAYMENT_PROVIDER',
+              detail: `${kind === 'card' ? 'Card' : 'Raast'} payments ${enabled ? 'enabled' : 'disabled'} at checkout.`,
+            },
+            ...state.audit,
+          ],
+        });
+        get().notify(`${kind === 'card' ? 'Card' : 'Raast'} payments ${enabled ? 'enabled' : 'disabled'}`, 'info');
+      },
+
       setAiConfig: (aiProvider, aiKey) => {
         set({ aiProvider, aiKey });
         get().notify(
@@ -1833,20 +2005,27 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'bokataa-store-v1',
-      version: 4,
+      version: 5,
       /** v3 collapses governance to one unclaimed Super Admin identity: legacy
        *  plaintext admin credentials are dropped and every session is revoked.
        *  v4 adds saved addresses and payment methods to accounts. */
       migrate: (persisted, version) => {
         const saved = (persisted ?? {}) as Partial<Store>;
-        if (version >= 4) return saved as Store;
+        const withProviders = (next: Partial<Store>) =>
+          ({
+            ...next,
+            version: 5,
+            paymentProviders: next.paymentProviders ?? { card: false, raast: false },
+          }) as Store;
+        if (version >= 5) return saved as Store;
+        if (version === 4) return withProviders(saved);
         if (version === 3) {
           const accounts = (saved.accounts ?? []).map((a) => ({
             ...a,
             addresses: Array.isArray(a.addresses) ? a.addresses : [],
             paymentMethods: Array.isArray(a.paymentMethods) ? a.paymentMethods : [],
           }));
-          return { ...saved, version: 4, accounts } as Store;
+          return withProviders({ ...saved, accounts });
         }
         const previousAccounts = Array.isArray(saved.accounts) ? saved.accounts : [];
         const claimedAdmin = previousAccounts.find(
@@ -1858,10 +2037,10 @@ export const useStore = create<Store>()(
         const keptAccounts = previousAccounts.filter(
           (a) => a.role === 'Vendor' || a.role === 'Customer',
         );
-        return {
-          ...seedState,
-          version: 4,
-          currency: saved.currency ?? seedState.currency,
+                  return {
+            ...seedState,
+            version: 5,
+            currency: saved.currency ?? seedState.currency,
           activeCountry: saved.activeCountry ?? seedState.activeCountry,
           cart: Array.isArray(saved.cart) ? saved.cart : [],
           accounts: [adminAccount, ...keptAccounts],

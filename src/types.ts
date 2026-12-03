@@ -3,6 +3,9 @@ export type Role = 'customer' | 'vendor' | 'admin';
 export type CountryStatus = 'LIVE' | 'COMING_SOON' | 'MAINTENANCE';
 export type VendorStatus = 'ACTIVE' | 'PENDING_KYC' | 'INFO_REQUESTED' | 'SUSPENDED';
 
+/** Listing review state. `undefined` on legacy/seeded rows means approved. */
+export type ProductModeration = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export interface Country {
   code: string;
   name: string;
@@ -65,6 +68,9 @@ export interface Product {
   certifications: string[];
   featured: boolean;
   published: boolean;
+  /** Admin moderation state. Vendors can only ever create PENDING listings. */
+  moderation?: ProductModeration;
+  moderationNote?: string;
   express: boolean;
   flashDrop: boolean;
   createdAt: string;
@@ -148,6 +154,8 @@ export interface Order {
   items: OrderItem[];
   tier: 'standard' | 'express';
   payment: 'cod' | 'card' | 'raast';
+  /** Never `PAID` until a payment provider confirms settlement. */
+  paymentStatus?: 'COLLECT_ON_DELIVERY' | 'AWAITING_PROVIDER' | 'PAID';
   subtotal: number;
   shipping: number;
   tax: number;
@@ -318,6 +326,8 @@ export interface StoreState {
   cartOpen: boolean;
   notifOpen: boolean;
   activeVendorId: string;
+  /** Launch switches: provider-backed payments stay off until integrated. */
+  paymentProviders: { card: boolean; raast: boolean };
   sessionUserId: string | null;
   aiKey: string;
   aiProvider: 'local' | 'openai' | 'gemini';
